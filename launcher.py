@@ -239,6 +239,10 @@ def menu():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        sys.stdout.reconfigure(line_buffering=True)   # keep our lines in order with pip's output
+    except Exception:
+        pass
     if "--selftest" in argv:
         return selftest()
     install_app()
