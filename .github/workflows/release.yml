@@ -1,0 +1,91 @@
+name: release
+
+# Builds iCloudPhotoCleaner.exe on Windows, installs it for real (Python runtime, PyTorch,
+# models) and analyses a few test photos with the real AI models on the CPU.
+# A tag like v1.1.0 publishes the .exe as a GitHub release (pre-release) only if all of that passes.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin the Python runtime checksum
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path launcher.py -Pattern '^PY_VERSION = "(.+)"').Matches[0].Groups[1].Value
+          Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile embed.zip
+          $h = (Get-FileHash embed.zip -Algorithm SHA256).Hash.ToLower()
+          "PY_EMBED_SHA256 = '$h'" | Out-File -Encoding ascii _build_info.py
+          Get-Content _build_info.py
+      - name: Build the .exe
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --console --name iCloudPhotoCleaner --icon NONE `
+            --add-data "common.py;." --add-data "i18n.py;." --add-data "analyze.py;." `
+            --add-data "review.py;." --add-data "delete.py;." --add-data "version.py;." `
+            --add-data "requirements.txt;." --add-data "config.json;." `
+            launcher.py
+      - name: Self-test
+        run: dist\iCloudPhotoCleaner.exe --selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iCloudPhotoCleaner
+          path: dist/iCloudPhotoCleaner.exe
+
+  end-to-end:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: iCloudPhotoCleaner
+      - name: First start (downloads Python, PyTorch and packages)
+        shell: pwsh
+        run: |
+          $env:PC_HOME_DIR = "$env:RUNNER_TEMP\pc"
+          .\iCloudPhotoCleaner.exe --install-only
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Analyse and review test photos with the real models (CPU)
+        shell: pwsh
+        run: |
+          $env:PC_HOME_DIR = "$env:RUNNER_TEMP\pc"
+          $env:PC_LANG = "en"
+          $py = "$env:PC_HOME_DIR\runtime\python.exe"
+          $home2 = "$env:RUNNER_TEMP\home"
+          $env:USERPROFILE = $home2
+          & $py -c "import numpy as np, pathlib; from PIL import Image; p = pathlib.Path(r'$home2\Pictures\iCloud Photos\Photos'); p.mkdir(parents=True); [Image.fromarray((np.random.rand(240, 320, 3) * 255).astype('uint8')).save(p / f'IMG_{i}.JPG') for i in range(6)]; Image.open(p / 'IMG_0.JPG').save(p / 'IMG_0_copy.JPG')"
+          .\iCloudPhotoCleaner.exe --run analyze --all
+          .\iCloudPhotoCleaner.exe --run review
+          & $py -c "import json, pathlib; w = pathlib.Path(r'$home2\Pictures\PhotoCleaner'); recs = [json.loads(l) for l in open(w / '_work' / 'analysis.jsonl')]; assert len(recs) == 7, len(recs); assert all('clip' in r and 'probs' in r and 'faces' in r for r in recs), 'AI fields missing'; assert (w / '_review' / 'REVIEW.html').exists(); print('end-to-end ok:', len(recs), 'photos analysed with the real models')"
+
+  publish:
+    needs: [build, end-to-end]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: iCloudPhotoCleaner
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: iCloudPhotoCleaner.exe
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            **Download `iCloudPhotoCleaner.exe` below and double-click it. No Python needed.**
+
+            The first start downloads what the program needs (about 4 GB, once) into `%LOCALAPPDATA%\iCloudPhotoCleaner`.
+            Windows may show "Windows protected your PC" because the .exe is not signed: click **More info → Run anyway**.
+            See the README for details.

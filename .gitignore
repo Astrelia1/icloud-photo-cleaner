@@ -19,3 +19,7 @@ deleted_log.txt
 *.heic
 *.png
 !docs/*.png
+dist/
+build/
+*.spec
+_build_info.py

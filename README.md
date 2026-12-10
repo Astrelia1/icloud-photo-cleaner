@@ -24,13 +24,13 @@ Click the photos to mark them, save the list, then delete them. iCloud syncs the
 
 ```
 iCloud Photos folder on your PC
-        │  1_ANALYZE.bat   AI analysis (read-only)
+        │  1 Analyze   AI analysis (read-only)
         ▼
 analysis.jsonl   duplicate fingerprint, sharpness, topic and faces for every photo (+ videos.jsonl)
-        │  2_REVIEW.bat    review page opens in your browser
+        │  2 Review    review page opens in your browser
         ▼
 delete_list.txt  the photos you marked
-        │  3_DELETE.bat    deletes them from the iCloud folder
+        │  3 Delete    deletes them from the iCloud folder
         ▼
 iPhone › Albums › Recently Deleted   (recoverable for 30 days)
 ```
@@ -43,28 +43,33 @@ iPhone › Albums › Recently Deleted   (recoverable for 30 days)
 | Blurry / dark photos | Laplacian variance and mean brightness |
 | Videos | ffmpeg (bundled via `imageio-ffmpeg`): length + fingerprints of 3 frames |
 
-## Requirements
+## Quick start (no Python needed)
 
-- Windows 10 or 11
-- [iCloud for Windows](https://apps.microsoft.com/detail/9pktq5699m62) with **Photos** turned on
-- Python 3.10–3.13 from [python.org](https://www.python.org/downloads/). Tick *"Add python.exe to PATH"* when installing.
-- An NVIDIA GPU is recommended. The installer uses CUDA 12.8, which works with RTX 20 to RTX 50 cards. The tool also runs on the CPU, just much slower.
-- About 5 GB of disk space for the one-time setup
-
-## Quick start
-
-1. **Download** this repo (green *Code* button → *Download ZIP*) and extract it.
+1. **Download `iCloudPhotoCleaner.exe`** from the [latest release](https://github.com/Astrelia1/icloud-photo-cleaner/releases).
 2. **Make your photos available offline.** In File Explorer, right-click *iCloud Photos* → **Always keep on this device**, then wait for the download to finish.
-3. **Analyze:** double-click `1_ANALYZE.bat`.
-   - The first run installs everything into a local `.venv` folder. This takes 10–15 minutes and only happens once.
-   - Choose `1` for a 200-photo trial or `2` for your whole library. After that it needs nothing from you, so you can leave it running overnight. An RTX 5080 handles about 6,000 photos in roughly 25 minutes.
-4. **Review:** double-click `2_REVIEW.bat`. A page opens in your browser:
-   - **Clean up** tabs: Duplicates, Blurry / Dark, Screenshots, Documents / Receipts, Duplicate videos, Short clips
-   - **Everything else** tabs: Me, Nature & Landscapes, People, …
-   - In **Me**, click the face groups that are you (the same person can show up in a few groups). Your photos appear below, and the page remembers your choice.
-   - Click a photo to select it and ⤢ to enlarge it. When you're done, press **Save delete list**.
-5. **Delete:** double-click `3_DELETE.bat` and type `DELETE` to confirm (`SIL` in Turkish).
-   - ⚠️ **The first run deletes only 5 photos.** Check that they show up on your iPhone under *Albums → Recently Deleted*, then run it again to delete the rest.
+3. **Double-click `iCloudPhotoCleaner.exe`.**
+   - Windows may say *"Windows protected your PC"* because the .exe isn't code-signed. Click **More info → Run anyway**.
+   - The first start downloads what the program needs: the official Python runtime from python.org, PyTorch with GPU support and the AI models. That's about 4 GB, only once, into `%LOCALAPPDATA%\iCloudPhotoCleaner`. Delete that folder to remove everything.
+4. **Use the menu:**
+   - `1` **Analyze**: choose a 200-photo trial or your whole library. It needs nothing from you after that, so you can leave it running overnight. An RTX 5080 handles about 6,000 photos in roughly 25 minutes.
+   - `2` **Review**: a page opens in your browser.
+     - **Clean up** tabs: Duplicates, Blurry / Dark, Screenshots, Documents / Receipts, Duplicate videos, Short clips
+     - **Everything else** tabs: Me, Nature & Landscapes, People, …
+     - In **Me**, click the face groups that are you (the same person can show up in a few groups). Your photos appear below, and the page remembers your choice.
+     - Click a photo to select it and ⤢ to enlarge it. When you're done, press **Save delete list**.
+   - `3` **Delete**: type `DELETE` to confirm (`SIL` in Turkish). ⚠️ **The first run deletes only 5 items.** Check that they show up on your iPhone under *Albums → Recently Deleted*, then run it again to delete the rest.
+   - `4` **Settings**: opens `config.json` in Notepad (see [Customize](#customize)).
+
+### Requirements
+
+- Windows 10 or 11 (64-bit)
+- [iCloud for Windows](https://apps.microsoft.com/detail/9pktq5699m62) with **Photos** turned on
+- An NVIDIA GPU is recommended (CUDA 12.8 build, RTX 20 to RTX 50 cards). It also runs on the CPU, just much slower.
+- About 5 GB of free disk space
+
+### Run from source (developers)
+
+Install Python 3.10–3.13 from [python.org](https://www.python.org/downloads/) (tick *"Add python.exe to PATH"*), download this repo and double-click `1_ANALYZE.bat`, then `2_REVIEW.bat` and `3_DELETE.bat`. The first run installs everything into a local `.venv` folder.
 
 ## Safety
 
@@ -111,8 +116,8 @@ If `config.json` has a typo, the tool tells you the line and column instead of s
 | Problem | Fix |
 |---|---|
 | `401 Unauthorized … huggingface.co` | An expired Hugging Face login is left on your PC. The tool already ignores it; if the error persists, run `hf auth logout`. |
-| Setup failed | Delete the `.venv` folder and run `1_ANALYZE.bat` again. |
-| "Could not find your iCloud Photos folder" | Paste the folder path from File Explorer's address bar when the tool asks for it. |
+| Setup failed or was interrupted | Start the .exe again; it continues where it stopped. To start over, delete `%LOCALAPPDATA%\iCloudPhotoCleaner\runtime`. (Source version: delete `.venv` and run `1_ANALYZE.bat`.) |
+| "Could not find your iCloud Photos folder" | Paste the folder path from File Explorer's address bar when the tool asks, or set `source_folder` in Settings. |
 | Very slow (~1 photo/s) | The tool is running on your CPU. Check that you have an NVIDIA GPU and an up-to-date driver. |
 | Deleted photos don't disappear on iPhone | Your iCloud for Windows version doesn't sync deletions. Delete them on your iPhone or at iCloud.com instead. |
 
@@ -125,7 +130,9 @@ pip install pillow pillow-heif numpy imageio-ffmpeg pytest
 python -m pytest tests -q
 ```
 
-Code layout: `common.py` (settings and shared logic) · `i18n.py` (all text, add a language here) · `analyze.py` · `review.py` · `delete.py`.
+Code layout: `common.py` (settings and shared logic) · `i18n.py` (all text, add a language here) · `analyze.py` · `review.py` · `delete.py` · `launcher.py` (the .exe).
+
+**Releases:** pushing a tag like `v1.2.0` makes GitHub Actions build the .exe on Windows, install it from scratch, analyse test photos with the real AI models and, if all of that passes, publish it as a release.
 
 They run automatically on Windows and Linux for every push.
 
@@ -135,7 +142,7 @@ They run automatically on Windows and Linux for every push.
 - [x] Turkish interface
 - [x] Find *Me* without reference photos (face grouping)
 - [x] Videos: duplicates and short clips
-- [ ] One-click installer (.exe) without Python
+- [x] One-click .exe, no Python needed
 - [ ] Export topic groups as albums (iPhone Shortcuts / macOS)
 - [ ] macOS support
 - [ ] More UI languages
