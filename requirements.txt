@@ -1,0 +1,10 @@
+# 1_ANALYZE.bat installs all of this automatically.
+# Manual install:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+#   pip install -r requirements.txt
+#   pip install facenet-pytorch --no-deps
+transformers>=4.40,<5
+pillow
+pillow-heif
+numpy
+requests

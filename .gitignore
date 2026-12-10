@@ -1,0 +1,18 @@
+# Virtual environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Personal data: NEVER commit
+PhotoCleaner*/
+_MY_REFERENCE_PHOTOS/
+_work/
+_review/
+analysis.jsonl
+delete_list*.txt
+deleted_log.txt
+*.jpg
+*.jpeg
+*.heic
+*.png
+!docs/*.png
