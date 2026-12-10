@@ -1,9 +1,10 @@
 name: release
 
-# Builds iCloudPhotoCleaner.exe on Windows, installs it for real (Python runtime, PyTorch,
-# models) and analyses a few test photos with the real AI models on the CPU.
-# Publishing a GitHub release (or pushing a tag like v1.1.0) attaches the .exe to it,
-# only if all of that passes. "Run workflow" builds and tests without publishing.
+# Packs iCloudPhotoCleaner.zip (a readable .cmd starter + the program files, no compiled .exe,
+# so antivirus software has nothing to misjudge), installs it from scratch on Windows and
+# analyses test photos with the real AI models on the CPU.
+# Publishing a GitHub release (or pushing a tag like v1.1.0) attaches the zip to it, only if
+# all of that passes. "Run workflow" builds and tests without publishing.
 
 on:
   release:
@@ -16,38 +17,42 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  package:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Pin the Python runtime checksum
+      - name: Assemble the zip (pin the Python runtime checksum)
         shell: pwsh
         run: |
           $v = (Select-String -Path launcher.py -Pattern '^PY_VERSION = "(.+)"').Matches[0].Groups[1].Value
           Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile embed.zip
           $h = (Get-FileHash embed.zip -Algorithm SHA256).Hash.ToLower()
-          "PY_EMBED_SHA256 = '$h'" | Out-File -Encoding ascii _build_info.py
-          Get-Content _build_info.py
-      - name: Build the .exe
+          Write-Output "python $v sha256 $h"
+          $d = "pkg\iCloudPhotoCleaner"
+          New-Item -ItemType Directory -Force "$d\app" | Out-Null
+          $cmd = Get-Content starter\iCloudPhotoCleaner.cmd -Raw
+          $cmd = $cmd.Replace('set "PYSHA=__PY_EMBED_SHA256__"', "set `"PYSHA=$h`"")
+          if (-not $cmd.Contains("set `"PYSHA=$h`"")) { throw "hash not pinned" }
+          [IO.File]::WriteAllText("$PWD\$d\iCloudPhotoCleaner.cmd", $cmd)
+          Copy-Item launcher.py, common.py, i18n.py, analyze.py, review.py, delete.py, version.py, requirements.txt, config.json "$d\app\"
+          "PY_EMBED_SHA256 = '$h'" | Out-File -Encoding ascii "$d\app\_build_info.py"
+          Copy-Item LICENSE "$d\LICENSE.txt"
+          $readme = "iCloud Photo Cleaner`r`n====================`r`n1. Double-click iCloudPhotoCleaner.cmd`r`n   (If Windows asks whether to run it: More info > Run anyway.)`r`n2. The first start downloads Python, PyTorch and the AI models (about 4 GB, once)`r`n   into %LOCALAPPDATA%\iCloudPhotoCleaner. Delete that folder to remove everything.`r`n3. Use the menu: 1 Analyze, 2 Review, 3 Delete, 4 Settings.`r`n`r`nDocs: https://github.com/Astrelia1/icloud-photo-cleaner`r`n"
+          [IO.File]::WriteAllText("$PWD\$d\README.txt", $readme)
+          Compress-Archive -Path $d -DestinationPath iCloudPhotoCleaner.zip -Force
+          Get-ChildItem -Recurse pkg | Select-Object FullName, Length | Format-Table -AutoSize
+      - name: Defender scan of the package
+        shell: pwsh
         run: |
-          pip install pyinstaller
-          pyinstaller --onefile --console --name iCloudPhotoCleaner --icon NONE `
-            --add-data "common.py;." --add-data "i18n.py;." --add-data "analyze.py;." `
-            --add-data "review.py;." --add-data "delete.py;." --add-data "version.py;." `
-            --add-data "requirements.txt;." --add-data "config.json;." `
-            launcher.py
-      - name: Self-test
-        run: dist\iCloudPhotoCleaner.exe --selftest
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$PWD\pkg" -DisableRemediation
+          if ($LASTEXITCODE -eq 2) { throw "Defender flagged the package" }
       - uses: actions/upload-artifact@v4
         with:
           name: iCloudPhotoCleaner
-          path: dist/iCloudPhotoCleaner.exe
+          path: iCloudPhotoCleaner.zip
 
   end-to-end:
-    needs: build
+    needs: package
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -57,8 +62,11 @@ jobs:
       - name: First start (downloads Python, PyTorch and packages)
         shell: pwsh
         run: |
+          Expand-Archive iCloudPhotoCleaner.zip -DestinationPath .
           $env:PC_HOME_DIR = "$env:RUNNER_TEMP\pc"
-          .\iCloudPhotoCleaner.exe --install-only
+          cmd /c "iCloudPhotoCleaner\iCloudPhotoCleaner.cmd" --install-only
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmd /c "iCloudPhotoCleaner\iCloudPhotoCleaner.cmd" --install-only
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Analyse and review test photos with the real models (CPU)
         shell: pwsh
@@ -69,12 +77,12 @@ jobs:
           $home2 = "$env:RUNNER_TEMP\home"
           $env:USERPROFILE = $home2
           & $py -c "import numpy as np, pathlib; from PIL import Image; p = pathlib.Path(r'$home2\Pictures\iCloud Photos\Photos'); p.mkdir(parents=True); [Image.fromarray((np.random.rand(240, 320, 3) * 255).astype('uint8')).save(p / f'IMG_{i}.JPG') for i in range(6)]; Image.open(p / 'IMG_0.JPG').save(p / 'IMG_0_copy.JPG')"
-          .\iCloudPhotoCleaner.exe --run analyze --all
-          .\iCloudPhotoCleaner.exe --run review
+          cmd /c "iCloudPhotoCleaner\iCloudPhotoCleaner.cmd" --run analyze --all
+          cmd /c "iCloudPhotoCleaner\iCloudPhotoCleaner.cmd" --run review
           & $py -c "import json, pathlib; w = pathlib.Path(r'$home2\Pictures\PhotoCleaner'); recs = [json.loads(l) for l in open(w / '_work' / 'analysis.jsonl')]; assert len(recs) == 7, len(recs); assert all('clip' in r and 'probs' in r and 'faces' in r for r in recs), 'AI fields missing'; assert (w / '_review' / 'REVIEW.html').exists(); print('end-to-end ok:', len(recs), 'photos analysed with the real models')"
 
   publish:
-    needs: [build, end-to-end]
+    needs: [package, end-to-end]
     if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -83,11 +91,11 @@ jobs:
           name: iCloudPhotoCleaner
       - uses: softprops/action-gh-release@v2
         with:
-          files: iCloudPhotoCleaner.exe
+          files: iCloudPhotoCleaner.zip
           append_body: true
           body: |
-            **Download `iCloudPhotoCleaner.exe` below and double-click it. No Python needed.**
+            **Download `iCloudPhotoCleaner.zip` below, extract it and double-click `iCloudPhotoCleaner.cmd`. No Python needed.**
 
             The first start downloads what the program needs (about 4 GB, once) into `%LOCALAPPDATA%\iCloudPhotoCleaner`.
-            Windows may show "Windows protected your PC" because the .exe is not signed: click **More info → Run anyway**.
+            There is no compiled .exe in the zip, only readable text files, so antivirus software has nothing to misjudge.
             See the README for details.

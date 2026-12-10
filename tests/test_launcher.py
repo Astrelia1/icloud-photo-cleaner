@@ -100,3 +100,46 @@ def test_run_step_uses_app_files_and_config(L, monkeypatch, tmp_path):
     assert L.main(["--run", "analyze", "--all"]) == 0
     recs = (home / "Pictures" / "PhotoCleaner" / "_work" / "analysis.jsonl").read_text().splitlines()
     assert len(recs) == 3
+
+
+def test_setup_after_cmd_starter_unpacked_python(L, monkeypatch):
+    """The .cmd starter has already downloaded and unpacked Python: the launcher must
+    only fix the ._pth, install pip and the packages (no second Python download)."""
+    L.install_app()
+    rt = L.runtime_dir()
+    rt.mkdir(parents=True)
+    (rt / "python.exe").write_text("fake")
+    (rt / "python312._pth").write_text("python312.zip\r\n.\r\nLib\\site-packages\r\n..\\app\r\nimport site\r\n")
+    calls = []
+
+    def fake_download(url, dest):
+        assert not url.endswith(".zip"), "python must not be downloaded again"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"print('get-pip')")
+        calls.append(url)
+
+    monkeypatch.setattr(L, "download", fake_download)
+    monkeypatch.setattr(L.subprocess, "run", lambda cmd, check=False: calls.append(" ".join(map(str, cmd[1:]))))
+    monkeypatch.delenv("PC_RUNTIME_PYTHON", raising=False)
+    L.ensure_runtime()
+    assert (rt / "python312._pth").read_text().splitlines() == ["python312.zip", ".", "Lib\\site-packages", "..\\app", "import site"]
+    assert any("get-pip" in c for c in calls) and any("torch" in c for c in calls)
+
+
+def test_install_from_the_app_folder_itself(L):
+    """launcher.py started from %LOCALAPPDATA%\\...\\app (by the .cmd) must not try to copy onto itself."""
+    app = L.install_app()
+    import shutil
+    shutil.copy2(ROOT / "config.json", app / "config.json")
+    L.bundle_dir = lambda: app
+    L.install_app()
+    assert L.config_path().exists()
+
+
+def test_cmd_starter_pins_only_the_hash_line():
+    """The release workflow replaces the placeholder only on the 'set PYSHA=' line;
+    the comparison line must keep the placeholder so the check stays active."""
+    cmd = (ROOT / "starter" / "iCloudPhotoCleaner.cmd").read_text()
+    assert cmd.count("__PY_EMBED_SHA256__") == 2
+    assert 'set "PYSHA=__PY_EMBED_SHA256__"' in cmd
+    assert "\r\n" in (ROOT / "starter" / "iCloudPhotoCleaner.cmd").read_bytes().decode()

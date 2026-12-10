@@ -45,11 +45,12 @@ iPhone › Albums › Recently Deleted   (recoverable for 30 days)
 
 ## Quick start (no Python needed)
 
-1. **Download `iCloudPhotoCleaner.exe`** from the [latest release](https://github.com/Astrelia1/icloud-photo-cleaner/releases).
+1. **Download `iCloudPhotoCleaner.zip`** from the [latest release](https://github.com/Astrelia1/icloud-photo-cleaner/releases) and extract it.
 2. **Make your photos available offline.** In File Explorer, right-click *iCloud Photos* → **Always keep on this device**, then wait for the download to finish.
-3. **Double-click `iCloudPhotoCleaner.exe`.**
-   - Windows may say *"Windows protected your PC"* because the .exe isn't code-signed. Click **More info → Run anyway**.
-   - The first start downloads what the program needs: the official Python runtime from python.org, PyTorch with GPU support and the AI models. That's about 4 GB, only once, into `%LOCALAPPDATA%\iCloudPhotoCleaner`. Delete that folder to remove everything.
+3. **Double-click `iCloudPhotoCleaner.cmd`.**
+   - If Windows asks whether to run it, click **More info → Run anyway** (or **Run**).
+   - The first start downloads what the program needs: the official Python runtime from python.org (its SHA-256 checksum is verified), PyTorch with GPU support and the AI models. That's about 4 GB, only once, into `%LOCALAPPDATA%\iCloudPhotoCleaner`. Delete that folder to remove everything.
+   - Why a `.cmd` and not an `.exe`? Python programs packed into an .exe are often [wrongly flagged as malware](https://github.com/hankhank10/false-positive-malware-reporting) by antivirus software. The zip contains only readable text files, so there is nothing to misjudge, and you can open `iCloudPhotoCleaner.cmd` in Notepad to see exactly what it does.
 4. **Use the menu:**
    - `1` **Analyze**: choose a 200-photo trial or your whole library. It needs nothing from you after that, so you can leave it running overnight. An RTX 5080 handles about 6,000 photos in roughly 25 minutes.
    - `2` **Review**: a page opens in your browser.
@@ -116,7 +117,7 @@ If `config.json` has a typo, the tool tells you the line and column instead of s
 | Problem | Fix |
 |---|---|
 | `401 Unauthorized … huggingface.co` | An expired Hugging Face login is left on your PC. The tool already ignores it; if the error persists, run `hf auth logout`. |
-| Setup failed or was interrupted | Start the .exe again; it continues where it stopped. To start over, delete `%LOCALAPPDATA%\iCloudPhotoCleaner\runtime`. (Source version: delete `.venv` and run `1_ANALYZE.bat`.) |
+| Setup failed or was interrupted | Start `iCloudPhotoCleaner.cmd` again; it continues where it stopped. To start over, delete `%LOCALAPPDATA%\iCloudPhotoCleaner\runtime`. (Source version: delete `.venv` and run `1_ANALYZE.bat`.) |
 | "Could not find your iCloud Photos folder" | Paste the folder path from File Explorer's address bar when the tool asks, or set `source_folder` in Settings. |
 | Very slow (~1 photo/s) | The tool is running on your CPU. Check that you have an NVIDIA GPU and an up-to-date driver. |
 | Deleted photos don't disappear on iPhone | Your iCloud for Windows version doesn't sync deletions. Delete them on your iPhone or at iCloud.com instead. |
@@ -130,9 +131,9 @@ pip install pillow pillow-heif numpy imageio-ffmpeg pytest
 python -m pytest tests -q
 ```
 
-Code layout: `common.py` (settings and shared logic) · `i18n.py` (all text, add a language here) · `analyze.py` · `review.py` · `delete.py` · `launcher.py` (the .exe).
+Code layout: `common.py` (settings and shared logic) · `i18n.py` (all text, add a language here) · `analyze.py` · `review.py` · `delete.py` · `launcher.py` (menu and first-start setup) · `starter/iCloudPhotoCleaner.cmd`.
 
-**Releases:** pushing a tag like `v1.2.0` makes GitHub Actions build the .exe on Windows, install it from scratch, analyse test photos with the real AI models and, if all of that passes, publish it as a release.
+**Releases:** publishing a GitHub release makes GitHub Actions pack the zip (pinning the Python checksum), install it from scratch on Windows, analyse test photos with the real AI models and, only if all of that passes, attach `iCloudPhotoCleaner.zip` to the release.
 
 They run automatically on Windows and Linux for every push.
 
@@ -142,7 +143,8 @@ They run automatically on Windows and Linux for every push.
 - [x] Turkish interface
 - [x] Find *Me* without reference photos (face grouping)
 - [x] Videos: duplicates and short clips
-- [x] One-click .exe, no Python needed
+- [x] One-click start, no Python needed
+- [ ] Code-signed .exe (e.g. via the free [SignPath Foundation](https://signpath.org/) program for open-source projects)
 - [ ] Export topic groups as albums (iPhone Shortcuts / macOS)
 - [ ] macOS support
 - [ ] More UI languages

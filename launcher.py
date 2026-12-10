@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-iCloud Photo Cleaner - one-click launcher (built into iCloudPhotoCleaner.exe)
+iCloud Photo Cleaner - launcher (started by iCloudPhotoCleaner.cmd, or built into an .exe)
 
-No Python needed on the user's PC. On first start the launcher:
+No Python needed on the user's PC. On first start:
   1. downloads the official embeddable Python from python.org (checksum-pinned at build time),
   2. installs pip, PyTorch (CUDA 12.8) and the other packages into its own folder,
   3. copies the program files next to it.
@@ -86,8 +86,10 @@ def install_app():
     src = bundle_dir()
     app = app_dir()
     app.mkdir(parents=True, exist_ok=True)
-    for name in APP_FILES:
-        shutil.copy2(src / name, app / name)
+    if src.resolve() != app.resolve():
+        for name in APP_FILES + ["launcher.py"]:
+            if (src / name).exists():
+                shutil.copy2(src / name, app / name)
     if not config_path().exists():
         shutil.copy2(src / "config.json", config_path())
     return app
@@ -126,12 +128,22 @@ def pip(*args):
 
 
 def requirements_marker():
-    req = (bundle_dir() / "requirements.txt").read_bytes()
+    req = (app_dir() / "requirements.txt").read_bytes()
     return hashlib.sha256(req + PY_VERSION.encode()).hexdigest()[:16]
 
 
+def write_pth(rt):
+    """Embeddable Python: enable site-packages and let it find the program files."""
+    tag = "".join(PY_VERSION.split(".")[:2])          # "312"
+    want = "\n".join([f"python{tag}.zip", ".", "Lib\\site-packages", "..\\app", "import site", ""])
+    for pth in rt.glob("python*._pth"):
+        if pth.read_text(encoding="ascii", errors="ignore") != want:
+            pth.write_text(want, encoding="ascii")
+
+
 def ensure_runtime():
-    """Download and set up Python + packages if needed. Safe to re-run after a failure."""
+    """Download and set up Python + packages if needed. Every step is skipped when already
+    done, so it is safe to re-run after an interruption."""
     if os.environ.get("PC_RUNTIME_PYTHON"):
         return
     rt = runtime_dir()
@@ -139,12 +151,12 @@ def ensure_runtime():
     want = requirements_marker()
     if marker.exists() and marker.read_text().strip() == want and runtime_python().exists():
         return
-    fresh = not runtime_python().exists()
+    has_pip = (rt / "Lib" / "site-packages" / "pip").exists()
     print()
-    print(t("l_first") if fresh else t("l_update"))
+    print(t("l_update") if has_pip else t("l_first"))
     print()
     total = 4
-    if fresh:
+    if not runtime_python().exists():
         print(t("l_step", 1, total, t("l_dl_python")))
         z = base_dir() / "downloads" / f"python-{PY_VERSION}-embed-amd64.zip"
         if not z.exists():
@@ -157,11 +169,8 @@ def ensure_runtime():
         rt.mkdir(parents=True)
         with zipfile.ZipFile(z) as zf:
             zf.extractall(rt)
-        # embeddable Python: enable site-packages and let it find the program files
-        tag = "".join(PY_VERSION.split(".")[:2])          # "312"
-        for pth in rt.glob("python*._pth"):
-            pth.write_text("\n".join([f"python{tag}.zip", ".", "Lib\\site-packages", "..\\app", "import site", ""]),
-                           encoding="ascii")
+    write_pth(rt)
+    if not has_pip:
         print(t("l_step", 2, total, t("l_dl_pip")))
         gp = base_dir() / "downloads" / "get-pip.py"
         download(GET_PIP_URL, gp)
@@ -169,7 +178,7 @@ def ensure_runtime():
     print(t("l_step", 3, total, t("l_dl_torch")))
     pip("torch", "torchvision", "--index-url", TORCH_INDEX)
     print(t("l_step", 4, total, t("l_dl_rest")))
-    pip("-r", str(bundle_dir() / "requirements.txt"))
+    pip("-r", str(app_dir() / "requirements.txt"))
     pip("facenet-pytorch", "--no-deps")
     marker.write_text(want)
     print(t("l_ready"))
