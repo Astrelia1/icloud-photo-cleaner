@@ -59,10 +59,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: iCloudPhotoCleaner
-      - name: First start (downloads Python, PyTorch and packages)
+      - name: A tampered Python download is refused
         shell: pwsh
         run: |
           Expand-Archive iCloudPhotoCleaner.zip -DestinationPath .
+          $env:PC_HOME_DIR = "$env:RUNNER_TEMP\pc_bad"
+          New-Item -ItemType Directory -Force "$env:PC_HOME_DIR\downloads" | Out-Null
+          $z = "$env:PC_HOME_DIR\downloads\python-3.12.10-embed-amd64.zip"
+          Set-Content $z "not the real python"
+          cmd /c "iCloudPhotoCleaner\iCloudPhotoCleaner.cmd" --install-only
+          if ($LASTEXITCODE -eq 0) { throw "tampered download was accepted" }
+          if (Test-Path "$env:PC_HOME_DIR\runtime\python.exe") { throw "tampered download was unpacked" }
+          if (Test-Path $z) { throw "tampered download was not deleted" }
+          Write-Output "tampered download refused: ok"
+      - name: First start (downloads Python, PyTorch and packages)
+        shell: pwsh
+        run: |
           $env:PC_HOME_DIR = "$env:RUNNER_TEMP\pc"
           cmd /c "iCloudPhotoCleaner\iCloudPhotoCleaner.cmd" --install-only
           if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -30,9 +30,12 @@ if not exist "%PYZIP%" (
   curl.exe -L --fail --progress-bar -o "%PYZIP%.part" "https://www.python.org/ftp/python/%PYVER%/python-%PYVER%-embed-amd64.zip" || goto fail
   move /y "%PYZIP%.part" "%PYZIP%" >nul
 )
-if not "%PYSHA%"=="__PY_EMBED_SHA256__" (
-  powershell -NoProfile -Command "if ((Get-FileHash -LiteralPath $env:PYZIP -Algorithm SHA256).Hash.ToLower() -ne $env:PYSHA) { exit 1 }" || goto badhash
-)
+if "%PYSHA%"=="__PY_EMBED_SHA256__" goto unpack
+set "GOT="
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "%PYZIP%" SHA256') do if not defined GOT set "GOT=%%h"
+set "GOT=%GOT: =%"
+if /i not "%GOT%"=="%PYSHA%" goto badhash
+:unpack
 if not exist "%RT%" mkdir "%RT%"
 tar -xf "%PYZIP%" -C "%RT%" || goto fail
 rem let the embeddable Python use site-packages and find the program files
