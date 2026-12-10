@@ -1,5 +1,7 @@
 # 📸 iCloud Photo Cleaner
 
+[![tests](https://github.com/Astrelia1/icloud-photo-cleaner/actions/workflows/tests.yml/badge.svg)](https://github.com/Astrelia1/icloud-photo-cleaner/actions/workflows/tests.yml)
+
 **Clean up thousands of iCloud photos in an evening, using AI that runs on your own PC.**
 
 iCloud Photo Cleaner scans the iCloud Photos folder on your Windows PC and opens **one review page** where you can quickly get rid of what you don't need:
@@ -99,6 +101,17 @@ Then run the analysis again. Already analysed photos are skipped, so to re-sort 
 | "Could not find your iCloud Photos folder" | Paste the folder path from File Explorer's address bar when the tool asks for it. |
 | Very slow (~1 photo/s) | The tool is running on your CPU. Check that you have an NVIDIA GPU and an up-to-date driver. |
 | Deleted photos don't disappear on iPhone | Your iCloud for Windows version doesn't sync deletions. Delete them on your iPhone or at iCloud.com instead. |
+
+## Development
+
+The tests run the whole pipeline (analyze → review → delete → review again) on generated images, without downloading the AI models:
+
+```
+pip install pillow pillow-heif numpy pytest
+python -m pytest tests -q
+```
+
+They run automatically on Windows and Linux for every push.
 
 ## Roadmap ideas
 

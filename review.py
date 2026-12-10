@@ -7,6 +7,8 @@ browser. You mark photos to delete and save the list. Deletes nothing itself.
 """
 import sys
 import json
+import shutil
+import hashlib
 import argparse
 import webbrowser
 from pathlib import Path
@@ -100,7 +102,10 @@ def main():
             v.sort(key=lambda t: records[t[0]].get("date") or "", reverse=True)
 
     folder = out / "_review"
-    thumbs = folder / "t"
+    thumbs = folder / "thumbs"
+    old = folder / "t"   # index-named cache from early versions: unsafe, remove
+    if old.is_dir():
+        shutil.rmtree(old, ignore_errors=True)
     thumbs.mkdir(parents=True, exist_ok=True)
     needed = sorted({i for v in sections.values() for (i, *_) in v})
     print(f"Preparing thumbnails for {len(needed)} photos (cached after the first run)...")
@@ -108,7 +113,9 @@ def main():
     for n, i in enumerate(needed, 1):
         r = records[i]
         p = Path(r["path"])
-        t = thumbs / f"{i}.jpg"
+        # cache key = path + size + mtime, so a thumbnail can never belong to another photo
+        tid = hashlib.sha1(r["key"].encode("utf-8")).hexdigest()[:20]
+        t = thumbs / f"{tid}.jpg"
         if not t.exists():
             try:
                 img = az.open_image(p)
@@ -118,7 +125,7 @@ def main():
                 print(f"  cannot open: {p.name} ({e})")
                 continue
         data[i] = {"path": str(p), "name": p.name, "size": p.stat().st_size,
-                   "date": (r.get("date") or "")[:10], "t": f"t/{i}.jpg"}
+                   "date": (r.get("date") or "")[:10], "t": f"thumbs/{tid}.jpg"}
         if n % 250 == 0:
             print(f"  {n}/{len(needed)}")
 
