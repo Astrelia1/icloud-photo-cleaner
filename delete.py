@@ -2,15 +2,15 @@
 """
 iCloud Photo Cleaner - step 3: delete
 
-Deletes the photos in delete_list.txt (saved from the review page) from your
-iCloud Photos folder. Files go to the Windows Recycle Bin when possible; iCloud
-syncs the deletion and keeps them in "Recently Deleted" on your iPhone for 30 days.
+Deletes the photos and videos in delete_list.txt (saved from the review page)
+from your iCloud Photos folder. Files go to the Windows Recycle Bin when possible;
+iCloud syncs the deletion and keeps them in "Recently Deleted" on your iPhone for 30 days.
 
 Safety:
 - Only files known to the analysis can be deleted.
-- The very first run deletes just 5 photos so you can confirm that the deletion
+- The very first run deletes just 5 items so you can confirm that the deletion
   actually syncs to your iPhone before deleting the rest.
-- You must type DELETE to confirm.
+- You must type the confirmation word (DELETE) to go ahead.
 """
 import os
 import sys
@@ -18,13 +18,8 @@ import json
 import ctypes
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import analyze as az
-
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+import common as c
+from i18n import t
 
 
 def send_to_trash(path):
@@ -55,57 +50,59 @@ def send_to_trash(path):
 def find_list():
     if len(sys.argv) > 1 and Path(sys.argv[1]).is_file():
         return Path(sys.argv[1])
-    downloads = az.HOME / "Downloads"
+    downloads = c.HOME / "Downloads"
     cands = sorted(downloads.glob("delete_list*.txt"), key=lambda p: p.stat().st_mtime, reverse=True)
     return cands[0] if cands else None
 
 
 def known_paths():
+    """Only files the analysis knows about may be deleted."""
     paths = set()
-    for name in (az.DEFAULT_OUTPUT.name, az.DEFAULT_OUTPUT.name + "_TEST"):
-        a = az.DEFAULT_OUTPUT.with_name(name) / "_work" / "analysis.jsonl"
-        if a.exists():
-            with open(a, encoding="utf-8") as f:
-                for line in f:
-                    try:
-                        paths.add(os.path.normcase(json.loads(line)["path"]))
-                    except Exception:
-                        pass
+    base = c.output_dir()
+    for out in (base, base.with_name(base.name + "_TEST")):
+        for name in ("analysis.jsonl", "videos.jsonl"):
+            a = out / "_work" / name
+            if a.exists():
+                with open(a, encoding="utf-8") as f:
+                    for line in f:
+                        try:
+                            paths.add(os.path.normcase(json.loads(line)["path"]))
+                        except Exception:
+                            pass
     return paths
 
 
 def main():
+    if c.CFG is None:
+        return
     lst = find_list()
     if lst is None:
-        print("No delete_list.txt found in your Downloads folder.")
-        print("Open the review page (2_REVIEW.bat) and click 'Save delete list' first.")
+        print(t("no_list"))
         return
-    print(f"List: {lst}")
+    print(t("list", lst))
     paths = [s.strip() for s in lst.read_text(encoding="utf-8-sig").splitlines() if s.strip()]
     known = known_paths()
     valid = [p for p in paths if os.path.normcase(p) in known and Path(p).exists()]
     skipped = len(paths) - len(valid)
-    print(f"{len(paths)} photos in the list, {len(valid)} can be deleted"
-          + (f" ({skipped} already gone or unknown, skipped)" if skipped else ""))
+    print(t("list_count", len(paths), len(valid)) + (t("list_skipped", skipped) if skipped else ""))
     if not valid:
         return
 
-    marker = az.DEFAULT_OUTPUT / "_work" / "sync_test_done.txt"
+    marker = c.output_dir() / "_work" / "sync_test_done.txt"
     tested = marker.exists()
     print("")
     if not tested:
-        print("FIRST RUN: only 5 photos will be deleted as a sync test.")
-        print("Afterwards, check on your iPhone that they appear in Photos > Albums > Recently Deleted.")
+        print(t("first_run"))
         chosen = valid[:5]
     else:
         chosen = valid
     for p in chosen[:5]:
         print("   ", Path(p).name)
     if len(chosen) > 5:
-        print(f"    ... and {len(chosen) - 5} more")
+        print(t("and_more", len(chosen) - 5))
     print("")
-    if input(f"Type DELETE (in capitals) and press Enter to delete {len(chosen)} photos from iCloud: ").strip() != "DELETE":
-        print("Cancelled. Nothing was deleted.")
+    if input(t("confirm", len(chosen))).strip() not in (t("confirm_word"), "DELETE"):
+        print(t("cancelled"))
         return
 
     ok, failed = [], []
@@ -113,26 +110,21 @@ def main():
         (ok if send_to_trash(p) else failed).append(p)
         if n % 50 == 0:
             print(f"  {n}/{len(chosen)}")
-    print(f"\nDeleted: {len(ok)}   Failed: {len(failed)}")
+    print("\n" + t("deleted", len(ok), len(failed)))
     for p in failed[:10]:
-        print("  failed:", p)
+        print(t("failed", p))
 
     log = lst.with_name("deleted_log.txt")
     with open(log, "a", encoding="utf-8") as f:
         f.write("\n".join(ok) + "\n")
-    print(f"Log of deleted files: {log}")
+    print(t("log", log))
 
     if not tested and ok:
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text("\n".join(ok), encoding="utf-8")
-        print("")
-        print("NOW CHECK: wait 1-2 minutes, then on your iPhone open")
-        print("   Photos > Albums > Recently Deleted")
-        print("  - If they are there: run 3_DELETE.bat again to delete the rest.")
-        print("  - If not: STOP. Your iCloud for Windows version may not sync deletions;")
-        print("    delete the photos from your iPhone or iCloud.com instead.")
+        print("\n" + t("check_now"))
     elif ok:
-        print("They stay in 'Recently Deleted' on your iPhone for 30 days if you change your mind.")
+        print(t("recoverable"))
 
 
 if __name__ == "__main__":
@@ -141,4 +133,4 @@ if __name__ == "__main__":
     except Exception:
         import traceback
         traceback.print_exc()
-        print("\nSomething went wrong. Please open an issue on GitHub with the message above.")
+        print("\n" + t("crash"))

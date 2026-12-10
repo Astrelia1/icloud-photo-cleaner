@@ -8,3 +8,4 @@ pillow
 pillow-heif
 numpy
 requests
+imageio-ffmpeg

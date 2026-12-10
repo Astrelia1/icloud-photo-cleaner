@@ -3,6 +3,7 @@ name: tests
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -17,6 +18,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install (no AI models needed for the tests)
-        run: pip install pillow pillow-heif numpy pytest
+        run: pip install pillow pillow-heif numpy imageio-ffmpeg pytest
       - name: Run tests
         run: python -m pytest tests -q

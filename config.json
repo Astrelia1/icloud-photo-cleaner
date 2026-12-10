@@ -1,0 +1,120 @@
+{
+  "_help": "Edit this file to customize iCloud Photo Cleaner. Keep the JSON format (quotes, commas). Delete the file to go back to the defaults. Full guide: see README.md > Customize.",
+
+  "language": "auto",
+  "_language_help": "auto = use the Windows display language. Or set: en, tr",
+
+  "source_folder": "",
+  "_source_folder_help": "Empty = find the iCloud Photos folder automatically. Or a full path written with forward slashes, e.g. D:/iCloud Photos/Photos",
+
+  "output_folder": "",
+  "_output_folder_help": "Empty = Pictures/PhotoCleaner. Where the analysis and the review page are stored (never inside the iCloud folder).",
+
+  "analyze_videos": true,
+
+  "thresholds": {
+    "topic_confidence_min": 0.30,
+    "blur": 35.0,
+    "dark": 22.0,
+    "duplicate_hash_distance": 6,
+    "duplicate_similarity": 0.93,
+    "face_same_person": 0.60,
+    "short_video_seconds": 3.0
+  },
+  "_thresholds_help": "blur: sharpness below this counts as blurry (lower = stricter). duplicate_*: higher distance / lower similarity = more photos grouped as duplicates. face_same_person: higher = stricter face grouping. short_video_seconds: videos shorter than this are listed as accidental clips.",
+
+  "categories": {
+    "Nature_and_Landscapes": {
+      "label": {"en": "Nature & Landscapes", "tr": "Doğa & Manzara"},
+      "prompts": [
+        "a landscape photo",
+        "a photo of a lake or river view",
+        "a photo of a sunset or sunrise",
+        "a photo of mountains",
+        "a photo of a forest",
+        "a photo of the sea or a beach",
+        "a photo of the sky and clouds"
+      ]
+    },
+    "People": {
+      "label": {"en": "People", "tr": "İnsanlar"},
+      "prompts": [
+        "a photo of people",
+        "a selfie of a person",
+        "a group photo of friends",
+        "a portrait photo of a person"
+      ]
+    },
+    "Travel_and_City": {
+      "label": {"en": "Travel & City", "tr": "Seyahat & Şehir"},
+      "prompts": [
+        "a photo of a city street",
+        "a photo of a famous landmark",
+        "a photo of buildings and architecture",
+        "a photo taken while traveling"
+      ]
+    },
+    "Pets_and_Animals": {
+      "label": {"en": "Pets & Animals", "tr": "Hayvanlar"},
+      "prompts": [
+        "a photo of a cat",
+        "a photo of a dog",
+        "a photo of a bird",
+        "a photo of an animal"
+      ]
+    },
+    "Food_and_Drinks": {
+      "label": {"en": "Food & Drinks", "tr": "Yemek & İçecek"},
+      "prompts": [
+        "a photo of food",
+        "a photo of a meal on a table",
+        "a photo of a drink or coffee"
+      ]
+    },
+    "Vehicles": {
+      "label": {"en": "Vehicles", "tr": "Araçlar"},
+      "prompts": [
+        "a photo of a car",
+        "a photo of a motorcycle",
+        "a photo of a vehicle on the road"
+      ]
+    },
+    "Tech_and_Gaming": {
+      "label": {"en": "Tech & Gaming", "tr": "Teknoloji & Oyun"},
+      "prompts": [
+        "a photo of a gaming PC setup",
+        "a photo of a computer monitor on a desk",
+        "a photo of computer hardware parts"
+      ]
+    },
+    "Sports_and_Outdoors": {
+      "label": {"en": "Sports & Outdoors", "tr": "Spor & Doğa Sporları"},
+      "prompts": [
+        "a photo of people playing sports",
+        "a photo of hiking or camping",
+        "a photo of a person holding a fish"
+      ]
+    },
+    "Documents_and_Receipts": {
+      "label": {"en": "Documents & Receipts", "tr": "Belgeler & Fişler"},
+      "role": "documents",
+      "prompts": [
+        "a photo of a printed document",
+        "a photo of a receipt or invoice",
+        "a photo of a paper with handwritten notes",
+        "a photo of a form or a card with text"
+      ]
+    },
+    "Screenshots": {
+      "label": {"en": "Screenshots", "tr": "Ekran görüntüleri"},
+      "role": "screenshots",
+      "prompts": [
+        "a screenshot of a phone screen",
+        "a screenshot of a mobile app",
+        "a screenshot of a chat conversation",
+        "a screenshot of a website"
+      ]
+    }
+  },
+  "_categories_help": "Add your own topic: copy one block, give it a new name, a label and a few plain-English descriptions (CLIP understands English best). The 'role' entries (documents, screenshots) put a topic under the Clean up tabs; keep them on one topic each."
+}

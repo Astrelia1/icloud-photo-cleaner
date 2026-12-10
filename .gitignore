@@ -6,6 +6,9 @@ __pycache__/
 # Personal data: NEVER commit
 PhotoCleaner*/
 _MY_REFERENCE_PHOTOS/
+*.mp4
+*.mov
+*.MOV
 _work/
 _review/
 analysis.jsonl

@@ -26,31 +26,27 @@ if not exist ".venv\Scripts\python.exe" (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto fail
   ".venv\Scripts\python.exe" -m pip install facenet-pytorch --no-deps || goto fail
   echo [Setup] Done.
+) else (
+  rem keep an existing install up to date with requirements.txt (fast when nothing changed)
+  ".venv\Scripts\python.exe" -m pip install -q -r requirements.txt
 )
 
 echo.
-echo   1 = Trial run (first 200 photos, a few minutes)
-echo   2 = Analyze everything (leave it running)
-set /p CHOICE="Your choice (1/2): "
-if "%CHOICE%"=="1" (
-  ".venv\Scripts\python.exe" analyze.py --test 200 %*
-) else (
-  ".venv\Scripts\python.exe" analyze.py %*
-)
+".venv\Scripts\python.exe" analyze.py %*
 goto end
 
 :nopython
 echo.
-echo Python 3.10-3.13 was not found.
+echo Python 3.10-3.13 was not found. / Python 3.10-3.13 bulunamadi.
 echo Install Python 3.12 from python.org/downloads
 echo (tick "Add python.exe to PATH" during setup), then run this file again.
 goto end
 
 :fail
 echo.
-echo Setup failed. Please open an issue on GitHub with the message above.
+echo Setup failed / Kurulum basarisiz. Please open an issue on GitHub with the message above.
 if exist ".venv" echo (Delete the .venv folder here before trying again.)
 
 :end
 echo.
-set /p _="Press Enter to close this window..."
+set /p _="Press Enter to close / Kapatmak icin Enter..."
