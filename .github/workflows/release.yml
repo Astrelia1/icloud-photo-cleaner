@@ -2,9 +2,12 @@ name: release
 
 # Builds iCloudPhotoCleaner.exe on Windows, installs it for real (Python runtime, PyTorch,
 # models) and analyses a few test photos with the real AI models on the CPU.
-# A tag like v1.1.0 publishes the .exe as a GitHub release (pre-release) only if all of that passes.
+# Publishing a GitHub release (or pushing a tag like v1.1.0) attaches the .exe to it,
+# only if all of that passes. "Run workflow" builds and tests without publishing.
 
 on:
+  release:
+    types: [published]
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -72,7 +75,7 @@ jobs:
 
   publish:
     needs: [build, end-to-end]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -81,8 +84,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: iCloudPhotoCleaner.exe
-          prerelease: true
-          generate_release_notes: true
+          append_body: true
           body: |
             **Download `iCloudPhotoCleaner.exe` below and double-click it. No Python needed.**
 
