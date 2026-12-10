@@ -72,6 +72,7 @@ jobs:
           if (Test-Path "$env:PC_HOME_DIR\runtime\python.exe") { throw "tampered download was unpacked" }
           if (Test-Path $z) { throw "tampered download was not deleted" }
           Write-Output "tampered download refused: ok"
+          exit 0
       - name: First start (downloads Python, PyTorch and packages)
         shell: pwsh
         run: |
