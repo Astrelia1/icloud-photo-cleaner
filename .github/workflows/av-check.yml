@@ -1,0 +1,54 @@
+name: av-check
+
+# Builds the launcher in several ways and scans each with Microsoft Defender,
+# to pick the packaging that antivirus software does not flag.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Defender status and signature update
+        shell: pwsh
+        run: |
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate
+          Get-MpComputerStatus | Select-Object AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+      - name: Build variants
+        shell: pwsh
+        run: |
+          pip install pyinstaller nuitka zstandard ordered-set
+          $data = "--add-data", "common.py;.", "--add-data", "i18n.py;.", "--add-data", "analyze.py;.", "--add-data", "review.py;.", "--add-data", "delete.py;.", "--add-data", "version.py;.", "--add-data", "requirements.txt;.", "--add-data", "config.json;."
+          pyinstaller --onefile --console --name onefile --distpath out\pyi_onefile @data launcher.py
+          pyinstaller --onedir --console --name onedir --distpath out\pyi_onedir @data launcher.py
+          $nd = "common.py","i18n.py","analyze.py","review.py","delete.py","version.py","requirements.txt","config.json" | ForEach-Object { "--include-data-files=$_=$_" }
+          python -m nuitka --onefile --assume-yes-for-downloads --output-dir=out\nuitka --output-filename=nuitka.exe @nd launcher.py
+          python -m nuitka --standalone --assume-yes-for-downloads --output-dir=out\nuitka_dir @nd launcher.py
+          Get-ChildItem out -Recurse -Filter *.exe | Select-Object FullName, Length | Format-Table -AutoSize
+      - name: Scan each variant with Defender
+        shell: pwsh
+        run: |
+          $targets = @{
+            "pyinstaller-onefile" = "out\pyi_onefile\onefile.exe";
+            "pyinstaller-onedir"  = "out\pyi_onedir\onedir";
+            "nuitka-onefile"      = "out\nuitka\nuitka.exe";
+            "nuitka-standalone"   = "out\nuitka_dir\launcher.dist"
+          }
+          foreach ($k in $targets.Keys) {
+            $p = (Resolve-Path $targets[$k]).Path
+            $r = & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $p -DisableRemediation 2>&1 | Out-String
+            $flag = if ($LASTEXITCODE -eq 2) { "FLAGGED" } else { "clean (exit $LASTEXITCODE)" }
+            Write-Output "RESULT $k : $flag"
+            Write-Output $r
+          }
+          Get-MpThreatDetection | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: av-variants
+          path: out/
